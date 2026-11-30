@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - index.html
+      - assets/**
       - .github/workflows/deploy-pages.yml
   workflow_dispatch:
 
@@ -37,6 +38,11 @@ jobs:
             echo "::error file=$f::merge conflict markers found"
             exit 1
           fi
+          missing=0
+          while read -r a; do
+            [ -s "$a" ] || { echo "::error file=$f::referenced asset $a is missing or empty"; missing=1; }
+          done < <(grep -oE 'assets/[A-Za-z0-9._/-]+' "$f" | sort -u)
+          [ "$missing" -eq 0 ] || exit 1
           echo "index.html OK (${size} bytes)"
 
       - name: Stage site
@@ -44,6 +50,7 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           find . -maxdepth 1 -type f -name '*.html' -exec cp {} _site/ \;
+          if [ -d assets ]; then cp -R assets _site/; fi
           touch _site/.nojekyll
           ls -la _site
 
